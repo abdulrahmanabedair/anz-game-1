@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>ANZ is cooked</title>
+<link rel="icon" href="data:,">
+<style>
+body { margin:0; overflow:hidden; background:black; }
+#ui {
+position:absolute;
+top:10px;
+left:10px;
+color:white;
+font-family:Arial;
+z-index:100;
+}
+button { margin:5px; }
+</style>
+</head>
+<body>
+
+<div id="ui">
+<h2>ANZ is cooked</h2>
+<p>Money: $<span id="money">0</span></p>
+<p>Tokens: <span id="tokens">0</span></p>
+<button onclick="openShop()">Shop</button>
+<button onclick="openLocker()">Locker</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+
+<script>
+let scene = new THREE.Scene();
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+let renderer = new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+camera.position.y = 2;
+camera.position.z = 5;
+
+let money = 0;
+let tokens = 0;
+
+let bullets = [];
+let bots = [];
+
+let playerSpeed = 0.2;
+let playerDamage = 10;
+let playerColor = 0x00ffff;
+
+const light = new THREE.DirectionalLight(0xffffff, 1);
+light.position.set(0,10,5);
+scene.add(light);
+
+const floorGeo = new THREE.PlaneGeometry(100,100);
+const floorMat = new THREE.MeshStandardMaterial({color:0x333333});
+const floor = new THREE.Mesh(floorGeo,floorMat);
+floor.rotation.x = -Math.PI/2;
+scene.add(floor);
+
+function spawnBot(){
+let geo = new THREE.BoxGeometry(1,2,1);
+let mat = new THREE.MeshStandardMaterial({color:0xff0000});
+let bot = new THREE.Mesh(geo,mat);
+bot.position.set((Math.random()-0.5)*30,1,(Math.random()-0.5)*30);
+bot.health = 40;
+scene.add(bot);
+bots.push(bot);
+}
+
+for(let i=0;i<5;i++) spawnBot();
+
+let keys = {};
+document.addEventListener("keydown", e=>keys[e.key]=true);
+document.addEventListener("keyup", e=>keys[e.key]=false);
+
+document.body.addEventListener("click", ()=>{
+document.body.requestPointerLock();
+shoot();
+});
+
+function shoot(){
+let geo = new THREE.SphereGeometry(0.2);
+let mat = new THREE.MeshBasicMaterial({color:0xffff00});
+let bullet = new THREE.Mesh(geo,mat);
+bullet.position.copy(camera.position);
+bullet.velocity = new THREE.Vector3();
+camera.getWorldDirection(bullet.velocity);
+bullet.velocity.multiplyScalar(0.8);
+scene.add(bullet);
+bullets.push(bullet);
+}
+
+function openShop(){
+let choice = prompt("SHOP\n1: Speed ($50)\n2: Damage (5 Tokens)");
+if(choice=="1" && money>=50){
+money-=50;
+playerSpeed+=0.05;
+}
+if(choice=="2" && tokens>=5){
+tokens-=5;
+playerDamage+=5;
+}
+}
+
+function openLocker(){
+let choice = prompt("LOCKER\n1: Cyan\n2: Green\n3: Purple (10 Tokens)");
+if(choice=="1") playerColor=0x00ffff;
+if(choice=="2") playerColor=0x00ff00;
+if(choice=="3" && tokens>=10){
+tokens-=10;
+playerColor=0x800080;
+}
+}
+
+function animate(){
+requestAnimationFrame(animate);
+
+if(keys["w"]) camera.position.z -= playerSpeed;
+if(keys["s"]) camera.position.z += playerSpeed;
+if(keys["a"]) camera.position.x -= playerSpeed;
+if(keys["d"]) camera.position.x += playerSpeed;
+
+bullets.forEach((b,i)=>{
+b.position.add(b.velocity);
+
+bots.forEach((bot,j)=>{
+if(b.position.distanceTo(bot.position)<1){
+bot.health -= playerDamage;
+scene.remove(b);
+bullets.splice(i,1);
+if(bot.health<=0){
+scene.remove(bot);
+bots.splice(j,1);
+money+=20;
+tokens+=2;
+spawnBot();
+}
+}
+});
+});
+
+bots.forEach(bot=>{
+let direction = new THREE.Vector3().subVectors(camera.position, bot.position).normalize();
+bot.position.add(direction.multiplyScalar(0.05));
+});
+
+document.getElementById("money").innerText = money;
+document.getElementById("tokens").innerText = tokens;
+
+renderer.render(scene,camera);
+}
+
+animate();
+</script>
+
+</body>
+</html>
